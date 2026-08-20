@@ -1,0 +1,12 @@
+services:
+  booking-service:
+    build: .
+    container_name: booking-service
+    ports:
+      - "8000:8000"
+    volumes:
+      - booking_data:/app/instance
+    restart: unless-stopped
+
+volumes:
+  booking_data:

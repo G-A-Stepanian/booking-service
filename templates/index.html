@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+    <title>Сервис бронирований</title>
+
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            max-width: 760px;
+            margin: 40px auto;
+            padding: 0 20px;
+            background: #f5f7fb;
+            color: #1f2937;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        h2 {
+            margin-top: 0;
+        }
+
+        .description {
+            margin-top: 0;
+            color: #4b5563;
+        }
+
+        .card {
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 12px;
+            background: #ffffff;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 6px;
+            font-weight: bold;
+        }
+
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        button {
+            margin-top: 14px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 6px;
+            background: #2563eb;
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        button.danger {
+            background: #dc2626;
+        }
+
+        button.danger:hover {
+            background: #b91c1c;
+        }
+
+        .message {
+            display: none;
+            min-height: 24px;
+            margin: 20px 0;
+            padding: 12px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+        }
+
+        .message.success {
+            display: block;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .message.error {
+            display: block;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .booking {
+            display: none;
+        }
+
+        dl {
+            display: grid;
+            grid-template-columns: 180px 1fr;
+            gap: 10px;
+        }
+
+        dt {
+            font-weight: bold;
+        }
+
+        dd {
+            margin: 0;
+            word-break: break-all;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Сервис бронирований</h1>
+
+    <p class="description">
+        Создайте бронирование и управляйте его платежами.
+    </p>
+
+    <div id="message" class="message"></div>
+
+    <section class="card">
+        <h2>Новое бронирование</h2>
+
+        <form id="create-booking-form">
+            <label for="total-amount">Полная стоимость</label>
+
+            <input
+                id="total-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                placeholder="Например, 150.00"
+                required
+            >
+
+            <button type="submit">
+                Создать бронирование
+            </button>
+        </form>
+    </section>
+
+    <section id="booking-card" class="card booking">
+        <h2>Текущее бронирование</h2>
+
+        <dl>
+            <dt>Идентификатор</dt>
+            <dd id="booking-id"></dd>
+
+            <dt>Стоимость</dt>
+            <dd id="booking-total-amount"></dd>
+
+            <dt>Оплачено</dt>
+            <dd id="booking-paid-amount"></dd>
+
+            <dt>Статус</dt>
+            <dd id="booking-status"></dd>
+        </dl>
+
+        <form id="payment-form">
+            <label for="payment-amount">Сумма платежа</label>
+
+            <input
+                id="payment-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                placeholder="Например, 50.00"
+                required
+            >
+
+            <button id="payment-button" type="submit">
+                Внести платёж
+            </button>
+        </form>
+
+        <button
+            id="cancel-button"
+            class="danger"
+            type="button"
+        >
+            Отменить бронирование
+        </button>
+    </section>
+
+    <script>
+        let currentBookingId = null;
+
+        const bookingCard = document.getElementById("booking-card");
+        const messageElement = document.getElementById("message");
+        const paymentButton = document.getElementById("payment-button");
+        const cancelButton = document.getElementById("cancel-button");
+
+        function showMessage(text, isError = false) {
+            messageElement.textContent = text;
+            messageElement.className = isError
+                ? "message error"
+                : "message success";
+        }
+
+        function clearMessage() {
+            messageElement.textContent = "";
+            messageElement.className = "message";
+        }
+
+        function getStatusLabel(status) {
+            const statusLabels = {
+                active: "Активно — ожидается оплата",
+                paid: "Оплачено",
+                cancelled: "Отменено"
+            };
+
+            return statusLabels[status] || status;
+        }
+
+        function updateControls(status) {
+            const isActive = status === "active";
+
+            paymentButton.disabled = !isActive;
+            cancelButton.disabled = !isActive;
+        }
+
+        function renderBooking(booking) {
+            currentBookingId = booking.id;
+
+            document.getElementById("booking-id").textContent = booking.id;
+
+            document.getElementById("booking-total-amount").textContent =
+                `${booking.total_amount} ₽`;
+
+            document.getElementById("booking-paid-amount").textContent =
+                `${booking.paid_amount} ₽`;
+
+            document.getElementById("booking-status").textContent =
+                getStatusLabel(booking.status);
+
+            bookingCard.style.display = "block";
+            updateControls(booking.status);
+        }
+
+        async function requestJson(url, method, body = null) {
+            const options = {
+                method,
+                headers: {
+                    "Content-Type": "application/json"
+                }
+            };
+
+            if (body !== null) {
+                options.body = JSON.stringify(body);
+            }
+
+            let response;
+
+            try {
+                response = await fetch(url, options);
+            } catch (_error) {
+                throw new Error(
+                    "Не удалось подключиться к серверу. " +
+                    "Проверьте, что контейнер запущен."
+                );
+            }
+
+            const contentType = response.headers.get("content-type") || "";
+            const responseText = await response.text();
+
+            if (!contentType.includes("application/json")) {
+                console.error("Ответ сервера не в JSON:", responseText);
+
+                throw new Error(
+                    "Сервер вернул HTML вместо JSON. " +
+                    "Проверьте логи: docker compose logs --tail=100"
+                );
+            }
+
+            let data;
+
+            try {
+                data = JSON.parse(responseText);
+            } catch (_error) {
+                throw new Error(
+                    "Сервер вернул некорректный JSON-ответ."
+                );
+            }
+
+            if (!response.ok) {
+                throw new Error(data.error || "Неизвестная ошибка сервера.");
+            }
+
+            return data;
+        }
+
+        document
+            .getElementById("create-booking-form")
+            .addEventListener("submit", async (event) => {
+                event.preventDefault();
+                clearMessage();
+
+                const totalAmount = document
+                    .getElementById("total-amount")
+                    .value;
+
+                try {
+                    const booking = await requestJson(
+                        "/bookings",
+                        "POST",
+                        { total_amount: totalAmount }
+                    );
+
+                    renderBooking(booking);
+                    showMessage("Бронирование успешно создано.");
+                    event.target.reset();
+                } catch (error) {
+                    showMessage(error.message, true);
+                }
+            });
+
+        document
+            .getElementById("payment-form")
+            .addEventListener("submit", async (event) => {
+                event.preventDefault();
+                clearMessage();
+
+                if (!currentBookingId) {
+                    showMessage(
+                        "Сначала создайте бронирование.",
+                        true
+                    );
+                    return;
+                }
+
+                const amount = document
+                    .getElementById("payment-amount")
+                    .value;
+
+                try {
+                    const booking = await requestJson(
+                        `/bookings/${currentBookingId}/payments`,
+                        "POST",
+                        { amount }
+                    );
+
+                    renderBooking(booking);
+                    showMessage("Платёж успешно внесён.");
+                    event.target.reset();
+                } catch (error) {
+                    showMessage(error.message, true);
+                }
+            });
+
+        cancelButton.addEventListener("click", async () => {
+            clearMessage();
+
+            if (!currentBookingId) {
+                showMessage(
+                    "Сначала создайте бронирование.",
+                    true
+                );
+                return;
+            }
+
+            try {
+                const booking = await requestJson(
+                    `/bookings/${currentBookingId}/cancel`,
+                    "POST"
+                );
+
+                renderBooking(booking);
+                showMessage("Бронирование отменено.");
+            } catch (error) {
+                showMessage(error.message, true);
+            }
+        });
+    </script>
+</body>
+</html>
